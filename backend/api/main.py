@@ -1,5 +1,6 @@
+import asyncpg
 from fastapi import FastAPI,HTTPException
-import os, redis, psycopg, chromadb
+import os, redis, asyncpg, chromadb
 from dotenv import load_dotenv
 load_dotenv(".env")
 app = FastAPI(title="Information retrieval API")
@@ -10,7 +11,7 @@ def health_check():
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}
 @app.get("/readyz")
-def connection_check():
+async def connection_check():
     status={}
     #redis
     try:
@@ -20,9 +21,11 @@ def connection_check():
         status['redis']=f"error : {e}"
     #postgre
     try:
-        with psycopg.connect(os.getenv("POSTGRES_URL")) as conn:
-            with conn.cursor() as c:
-                c.execute("SELECT 1 ;")
+        conn = await asyncpg.connect(os.getenv("POSTGRES_URL"))
+        try:
+            await conn.execute("SELECT 1;")
+        finally:
+            await conn.close()
         status['postgres']="connected"
     except Exception as e :
         status["postgres"]=f"error : {e}"
